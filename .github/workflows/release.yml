@@ -1,0 +1,57 @@
+name: Release
+
+# Builds the drag-to-Applications DMG on macOS and publishes it as a GitHub release.
+# Push a tag such as v1.1, or run it by hand with an existing tag.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v1.1"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Run tests
+        run: |
+          xcodebuild \
+            -project MacCleanup.xcodeproj \
+            -scheme MacCleanup \
+            -destination 'platform=macOS' \
+            test
+
+      - name: Build DMG
+        run: |
+          version="${TAG#v}"
+          ./scripts/build-installer.sh \
+            MARKETING_VERSION="$version" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+          plutil -p "build/DerivedData/Build/Products/Release/Mac Cleanup Assistant.app/Contents/Info.plist" | grep -E "ShortVersion|CFBundleVersion"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg="build/installer/Mac-Cleanup-Assistant.dmg"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$dmg" --clobber
+          else
+            gh release create "$TAG" "$dmg" --title "${TAG#v}" --generate-notes --verify-tag
+          fi

@@ -33,23 +33,41 @@ struct SafetyPolicy: Sendable {
         "imovielibrary", "fcpbundle", "fcpxlibrary", "logicx", "band", "sparsebundle",
     ]
 
+    /// Personal data and anything that holds accounts, mail or synced documents.
+    /// Off limits to every kind of removal, including the app uninstaller.
+    static func personalDataTrees(homeDirectory: URL) -> [String] {
+        let home = homeDirectory.standardizedFileURL.path
+        return [
+            "Desktop", "Documents", "Pictures", "Movies", "Music", "Public",
+            "Library/Mobile Documents", "Library/CloudStorage", "Library/Photos",
+            "Library/Messages", "Library/Mail", "Library/Keychains", "Library/Accounts",
+            "Library/Calendars", "Library/Safari", "Library/Cookies",
+        ].map { "\(home)/\($0)" }
+    }
+
+    /// The operating system and shared software folders.
+    static let systemTrees = [
+        "/System", "/Library", "/usr", "/bin", "/sbin", "/etc", "/opt", "/cores", "/private/etc",
+    ]
+
+    /// True when any component of `path` is a media library bundle.
+    static func isInsideMediaLibrary(_ path: String) -> Bool {
+        (path as NSString).pathComponents.contains {
+            protectedExtensions.contains(($0 as NSString).pathExtension.lowercased())
+        }
+    }
+
     init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) {
         let home = homeDirectory.standardizedFileURL.path
 
-        // Personal data and anything that holds accounts, mail or synced documents.
-        let personal = [
-            "Desktop", "Documents", "Pictures", "Movies", "Music", "Public", "Applications",
-            "Library/Mobile Documents", "Library/CloudStorage", "Library/Photos",
-            "Library/Messages", "Library/Mail", "Library/Keychains", "Library/Containers",
-            "Library/Group Containers", "Library/Application Support", "Library/Preferences",
-            "Library/Accounts", "Library/Calendars", "Library/Safari", "Library/Cookies",
+        // Installed apps and their settings and data are only for the uninstaller,
+        // which has its own, narrower rules (see UninstallSafety).
+        let personal = Self.personalDataTrees(homeDirectory: homeDirectory) + [
+            "Applications", "Library/Containers", "Library/Group Containers",
+            "Library/Application Support", "Library/Preferences",
         ].map { "\(home)/\($0)" }
 
-        // The operating system and installed software.
-        let system = [
-            "/System", "/Library", "/Applications", "/usr", "/bin", "/sbin", "/etc",
-            "/opt", "/cores", "/private/etc",
-        ]
+        let system = Self.systemTrees + ["/Applications"]
 
         protectedTrees = personal + system
         protectedExactPaths = [
@@ -65,10 +83,7 @@ struct SafetyPolicy: Sendable {
             if protectedExactPaths.contains(path) { return true }
             if protectedTrees.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) { return true }
 
-            let components = (path as NSString).pathComponents
-            if components.contains(where: { Self.protectedExtensions.contains(($0 as NSString).pathExtension.lowercased()) }) {
-                return true
-            }
+            if Self.isInsideMediaLibrary(path) { return true }
         }
         return false
     }

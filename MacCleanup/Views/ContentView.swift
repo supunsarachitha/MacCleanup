@@ -14,6 +14,7 @@ struct ContentView: View {
                 switch viewModel.selection {
                 case .overview: OverviewView()
                 case .review: ReviewView()
+                case .uninstaller: UninstallerView()
                 case .safety: SafetyView()
                 }
             }

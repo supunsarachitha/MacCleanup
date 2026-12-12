@@ -1,0 +1,63 @@
+name: UI screenshots
+
+# Builds the app on a macOS runner, opens a few screens and uploads screenshots,
+# so changes to the interface can be reviewed without building locally.
+on:
+  pull_request:
+    branches: ["main"]
+    paths: ["MacCleanup/**", ".github/workflows/ui-screenshots.yml"]
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build app
+        run: |
+          xcodebuild \
+            -project MacCleanup.xcodeproj \
+            -scheme MacCleanup \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData \
+            build
+
+      - name: Capture screens
+        continue-on-error: true
+        run: |
+          app="build/DerivedData/Build/Products/Debug/Mac Cleanup Assistant.app"
+          mkdir -p screenshots
+
+          capture() {
+            local name="$1"; shift
+            open -n "$app" --args "$@"
+            sleep 25
+            screencapture -x "screenshots/$name.png" || echo "screencapture failed for $name"
+            pkill -x "Mac Cleanup Assistant" || true
+            sleep 3
+          }
+
+          # Sample leftovers so the related-files list has something to show.
+          # The runner is a throwaway machine; these are never committed.
+          lib="$HOME/Library"
+          mkdir -p "$lib/Caches/com.google.Chrome" "$lib/Saved Application State/com.google.Chrome.savedState" "$lib/Application Support/Google Chrome"
+          dd if=/dev/zero of="$lib/Caches/com.google.Chrome/Cache.db" bs=1m count=48 2>/dev/null
+          dd if=/dev/zero of="$lib/Saved Application State/com.google.Chrome.savedState/windows.plist" bs=1k count=12 2>/dev/null
+          dd if=/dev/zero of="$lib/Application Support/Google Chrome/notes" bs=1k count=300 2>/dev/null
+          defaults write com.google.Chrome SampleSetting -bool true
+
+          capture overview
+          capture uninstaller-list -MacCleanupStartSection uninstaller
+          capture uninstaller-app -MacCleanupStartSection uninstaller -MacCleanupSelectApp com.google.Chrome
+          ls -l screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: screenshots/
+          if-no-files-found: warn

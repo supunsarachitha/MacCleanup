@@ -33,6 +33,7 @@ A native SwiftUI utility for macOS that scans well-known cleanup locations, show
 - **Explicit confirmation.** A dialog shows the exact size, category count and file count. Nothing happens until you press **Delete**.
 - **Safety policy, checked twice.** Protected folders and system locations are refused at scan time and again immediately before each removal.
 - **Your own files go to the Trash.** Downloads and Xcode Archives are moved to the Trash, so a mistake can be undone.
+- **App uninstaller.** Removes an app together with the settings, caches, containers, saved state, logs and temporary files it left around your Mac. Everything goes to the Trash.
 - **Native and private.** Pure SwiftUI, no third-party dependencies, no network access.
 
 ## Screenshots
@@ -107,7 +108,7 @@ Scan  →  Review  →  Select  →  Confirm  →  Clean  →  Results
 |---|---|---|
 | User Cache | `~/Library/Caches` (minus the browser and Homebrew folders below) | Deleted |
 | Logs | `~/Library/Logs` | Deleted |
-| Temporary Files | `/private/tmp`, `/private/var/tmp`: your own items untouched for 3+ days | Deleted |
+| Temporary Files | `/private/tmp`, `/private/var/tmp` and your private temporary folder (`$TMPDIR`): your own items untouched for 3+ days | Deleted |
 | Safari Cache | `~/Library/Caches/com.apple.Safari` | Deleted |
 | Chrome Cache | `~/Library/Caches/Google/Chrome` | Deleted |
 | Firefox Cache | `~/Library/Caches/Firefox/Profiles` | Deleted |
@@ -119,6 +120,34 @@ Scan  →  Review  →  Select  →  Confirm  →  Clean  →  Results
 | Downloads older than N days | `~/Downloads` (N is 30 by default; change it in Settings) | **Moved to Trash** |
 
 Only the *direct children* of those folders are removed; the folders themselves stay. Sizes are allocated disk space, which is what you actually get back. Docker figures are estimates reported by the Docker CLI.
+
+## App uninstaller
+
+Open **Uninstaller** in the sidebar to remove an app and what it left behind.
+
+1. The list shows every app in `/Applications` and `~/Applications` with its version and size. Search by name or bundle identifier.
+2. Pick an app to see the related files found for it. Use the magnifier on any row to show it in Finder.
+3. Press **Uninstall…** and confirm. The app and the selected files are **moved to the Trash**, so you can put them back until you empty it.
+
+Related files are looked for directly inside these folders:
+
+| Where | What |
+|---|---|
+| `~/Library/Application Support`, `Caches`, `Logs` | App data, caches and logs |
+| `~/Library/Preferences`, `Preferences/ByHost` | Settings (`.plist`) |
+| `~/Library/Containers`, `Group Containers` | Sandboxed app data |
+| `~/Library/Saved Application State` | Window state |
+| `~/Library/HTTPStorages`, `WebKit` | Web data and cookies |
+| `~/Library/LaunchAgents`, `Application Scripts` | Login items and scripts |
+| `/var/folders/…/T` and `/var/folders/…/C` | The app's temporary and cache folders |
+
+How an item is linked to the app decides whether it starts selected:
+
+- **Named after the bundle identifier** (`com.example.App`, `com.example.App.plist`, `com.example.App.helper`): selected.
+- **Named exactly like the app** (in Application Support, Caches and Logs): shown but not selected, because another app could use the same name. Generic names such as "Google" or "Adobe" are never matched.
+- **Group containers** (`TEAMID.com.example.App`): shown but not selected, because a developer can share them between apps.
+
+Apple apps, Mac Cleanup Assistant itself, apps that belong to the system or another user, and apps without a bundle identifier are listed but can't be uninstalled here. An app that is open has to be quit first.
 
 ## Safety
 
@@ -132,6 +161,7 @@ Only the *direct children* of those folders are removed; the folders themselves 
 | **Reversible for your files** | Downloads and Xcode Archives are moved to the Trash. |
 | **Docker volumes are never pruned** | Only containers, dangling images and build cache are considered. |
 | **Failures don't abort the run** | Problems are reported per item. |
+| **Uninstaller has its own, narrower rules** | `UninstallSafety` only accepts an app bundle directly inside an Applications folder whose bundle identifier still matches, and leftovers directly inside the folders above whose names still match the app. Personal folders, media libraries and system locations are refused. The app is moved first; if that fails, its files are left alone. |
 
 ### Permissions and sandboxing
 
@@ -148,6 +178,7 @@ MacCleanup/
 │   ├── FileCategory.swift           What a category is (data, not behaviour)
 │   ├── ItemFilter.swift             Which children of a folder qualify
 │   ├── ScanResult.swift             ScannedItem, SampleEntry, CategoryScanResult
+│   ├── AppUninstall.swift           InstalledApp, AppLeftover, UninstallResult
 │   └── CleanupResult.swift          CleanupProgress, CleanupFailure, CleanupResult
 ├── Services/
 │   ├── CategoryCatalog.swift        The list of categories (add new ones here)
@@ -155,11 +186,18 @@ MacCleanup/
 │   ├── CleanupManager.swift         Confirmed removal with progress
 │   ├── StorageAnalyzer.swift        Disk-usage measurement
 │   ├── SafetyPolicy.swift           What may never be removed
-│   └── DockerService.swift          Docker CLI estimate and prune
-├── ViewModels/CleanupViewModel.swift  Workflow state machine (MVVM)
+│   ├── DockerService.swift          Docker CLI estimate and prune
+│   ├── AppInventory.swift           Installed apps and their leftovers (read-only)
+│   ├── LeftoverLocations.swift      Where leftovers live and how they are matched
+│   └── AppUninstaller.swift         UninstallSafety and the move to the Trash
+├── ViewModels/
+│   ├── CleanupViewModel.swift       Cleanup workflow state machine (MVVM)
+│   └── UninstallerViewModel.swift   Uninstaller workflow
 ├── Views/                           SwiftUI screens and components
 └── Support/                         Byte/duration formatting, CommandRunner
-MacCleanupTests/CleanupEngineTests.swift
+MacCleanupTests/
+├── CleanupEngineTests.swift
+└── AppUninstallerTests.swift
 ```
 
 ## Contributing
@@ -178,3 +216,5 @@ The scan, cleanup, safety checks, summary and review screens pick it up with no 
 - Homebrew uses `~/Library/Caches/Homebrew`; a custom `HOMEBREW_CACHE` isn't detected.
 - Only the current user's Trash is emptied, not per-volume trashes.
 - Docker Desktop may not shrink its disk image immediately after a prune.
+- The uninstaller looks at the current user's folders only. Files an installer put in `/Library` (system-wide launch daemons, kernel or system extensions) are not removed; use the developer's own uninstaller for those.
+- Apps inside subfolders of Applications (for example `/Applications/Utilities`) are not listed.

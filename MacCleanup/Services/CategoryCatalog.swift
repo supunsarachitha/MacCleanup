@@ -66,14 +66,14 @@ enum CategoryCatalog {
                 id: .temporaryFiles,
                 name: "Temporary Files",
                 symbolName: "clock.arrow.circlepath",
-                summary: "Your own files in /tmp and /private/var/tmp that haven't been touched for 3 days.",
+                summary: "Your own files in /tmp, /private/var/tmp and your private temporary folder that haven't been touched for 3 days.",
                 warning: nil,
                 progressMessage: "Deleting temporary files…",
                 source: .directoryContents(
                     roots: [
                         URL(fileURLWithPath: "/private/tmp", isDirectory: true),
                         URL(fileURLWithPath: "/private/var/tmp", isDirectory: true),
-                    ],
+                    ] + [UserTemporaryDirectories.temporary].compactMap { $0 },
                     filter: .staleTemporaryFiles(minimumAge: temporaryFileMinimumAge)
                 ),
                 disposal: .deletePermanently,

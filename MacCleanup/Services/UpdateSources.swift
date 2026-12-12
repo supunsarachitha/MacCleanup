@@ -175,10 +175,35 @@ enum HomebrewCasks {
         let currentVersion: String
     }
 
-    static func executable() -> URL? {
-        ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
-            .first { FileManager.default.isExecutableFile(atPath: $0) }
-            .map { URL(fileURLWithPath: $0) }
+    enum Installation: Equatable, Sendable {
+        case usable(URL)
+        /// Only the Intel build is installed on an Apple silicon Mac. Running it needs Rosetta,
+        /// and macOS then warns that *this* app contains a component that won't open in macOS 28.
+        case intelOnly
+        case notInstalled
+    }
+
+    /// Stops `brew` from updating itself as a side effect of being asked a question.
+    static let environment = ["HOMEBREW_NO_AUTO_UPDATE": "1"]
+
+    /// Finds the Homebrew that runs natively on this Mac. Homebrew's location tells the builds
+    /// apart: `/opt/homebrew` is Apple silicon, `/usr/local` is Intel.
+    static func installation(
+        isAppleSilicon: Bool = isAppleSiliconMac,
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> Installation {
+        let native = "/opt/homebrew/bin/brew"
+        let intel = "/usr/local/bin/brew"
+        if isExecutable(native) { return .usable(URL(fileURLWithPath: native)) }
+        guard isExecutable(intel) else { return .notInstalled }
+        return isAppleSilicon ? .intelOnly : .usable(URL(fileURLWithPath: intel))
+    }
+
+    /// The Mac's own chip, even when this app is running under Rosetta.
+    static var isAppleSiliconMac: Bool {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("hw.optional.arm64", &value, &size, nil, 0) == 0 && value == 1
     }
 
     /// Parses `brew outdated --cask --json=v2`.
@@ -224,17 +249,20 @@ enum HomebrewCasks {
     }
 
     /// Outdated casks keyed by the lowercased name of the app they installed.
-    /// Empty when Homebrew isn't installed or doesn't answer.
+    /// Empty when Homebrew isn't installed, is the Intel build on Apple silicon, or doesn't answer.
     static func outdatedByAppName() -> [String: OutdatedCask] {
-        guard let brew = executable(),
-              let outdatedOutput = try? CommandRunner.run(brew, arguments: ["outdated", "--cask", "--json=v2"], timeout: 180),
+        guard case .usable(let brew) = installation(),
+              let outdatedOutput = try? CommandRunner.run(
+                  brew, arguments: ["outdated", "--cask", "--json=v2"], environment: environment, timeout: 180
+              ),
               outdatedOutput.status == 0
         else { return [:] }
 
         let outdated = parseOutdated(Data(outdatedOutput.standardOutput.utf8))
         guard !outdated.isEmpty,
               let infoOutput = try? CommandRunner.run(
-                  brew, arguments: ["info", "--cask", "--json=v2"] + outdated.map(\.token), timeout: 60
+                  brew, arguments: ["info", "--cask", "--json=v2"] + outdated.map(\.token),
+                  environment: environment, timeout: 60
               ),
               infoOutput.status == 0
         else { return [:] }

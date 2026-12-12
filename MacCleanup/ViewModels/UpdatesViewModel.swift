@@ -14,6 +14,8 @@ final class UpdatesViewModel {
 
     private(set) var phase: Phase = .idle
     private(set) var statuses: [AppUpdateStatus] = []
+    /// The last check left Homebrew out because it's the Intel build on an Apple silicon Mac.
+    private(set) var skippedIntelHomebrew = false
     /// The command most recently copied, so its button can say "Copied".
     private(set) var copiedCommand: String?
 
@@ -52,6 +54,7 @@ final class UpdatesViewModel {
         phase = .listingApps
         copiedCommand = nil
         let checker = makeChecker()
+        skippedIntelHomebrew = checker.skipsIntelHomebrew
 
         task = Task { [weak self] in
             let apps = await Task.detached(priority: .userInitiated) {

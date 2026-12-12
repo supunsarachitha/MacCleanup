@@ -106,6 +106,19 @@ struct UpdatesView: View {
 
     // MARK: Results
 
+    private var intelHomebrewNote: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Homebrew wasn't checked", systemImage: "info.circle")
+                .font(.headline)
+            Text("This Mac has the Intel version of Homebrew, which needs Rosetta and won't work in macOS 28. To include Homebrew apps here, install Homebrew for Apple silicon from brew.sh and reinstall your apps with it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+    }
+
     @ViewBuilder
     private var results: some View {
         if model.available.isEmpty {
@@ -139,6 +152,10 @@ struct UpdatesView: View {
                         .strokeBorder(Color.primary.opacity(0.08))
                 }
             }
+        }
+
+        if model.skippedIntelHomebrew {
+            intelHomebrewNote
         }
 
         if !model.upToDate.isEmpty {

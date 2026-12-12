@@ -41,6 +41,15 @@ jobs:
             sleep 3
           }
 
+          # Sample leftovers so the related-files list has something to show.
+          # The runner is a throwaway machine; these are never committed.
+          lib="$HOME/Library"
+          mkdir -p "$lib/Caches/com.google.Chrome" "$lib/Saved Application State/com.google.Chrome.savedState" "$lib/Application Support/Google Chrome"
+          dd if=/dev/zero of="$lib/Caches/com.google.Chrome/Cache.db" bs=1m count=48 2>/dev/null
+          dd if=/dev/zero of="$lib/Saved Application State/com.google.Chrome.savedState/windows.plist" bs=1k count=12 2>/dev/null
+          dd if=/dev/zero of="$lib/Application Support/Google Chrome/notes" bs=1k count=300 2>/dev/null
+          defaults write com.google.Chrome SampleSetting -bool true
+
           capture overview
           capture uninstaller-list -MacCleanupStartSection uninstaller
           capture uninstaller-app -MacCleanupStartSection uninstaller -MacCleanupSelectApp com.google.Chrome

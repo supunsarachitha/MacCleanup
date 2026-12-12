@@ -235,6 +235,7 @@ private struct AppDetailPane: View {
                     isOn: .constant(true),
                     isToggleEnabled: false,
                     symbolName: "app",
+                    iconURL: app.url,
                     title: app.url.lastPathComponent,
                     badge: "App",
                     path: (app.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath,
@@ -271,6 +272,7 @@ private struct AppDetailPane: View {
                         ),
                         isToggleEnabled: true,
                         symbolName: symbol(for: leftover),
+                        iconURL: nil,
                         title: leftover.url.lastPathComponent,
                         badge: leftover.location.label,
                         path: (leftover.location.root.path as NSString).abbreviatingWithTildeInPath,
@@ -333,6 +335,8 @@ private struct FileRow: View {
     @Binding var isOn: Bool
     let isToggleEnabled: Bool
     let symbolName: String
+    /// Shows this file's Finder icon instead of the symbol (used for the app itself).
+    let iconURL: URL?
     let title: String
     let badge: String
     let path: String
@@ -348,10 +352,14 @@ private struct FileRow: View {
                 .labelsHidden()
                 .disabled(!isToggleEnabled)
 
-            Image(systemName: symbolName)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-                .accessibilityHidden(true)
+            if let iconURL {
+                AppIcon(url: iconURL, size: 20)
+            } else {
+                Image(systemName: symbolName)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

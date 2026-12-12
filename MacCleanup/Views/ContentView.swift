@@ -15,6 +15,7 @@ struct ContentView: View {
                 case .overview: OverviewView()
                 case .review: ReviewView()
                 case .uninstaller: UninstallerView()
+                case .updates: UpdatesView()
                 case .safety: SafetyView()
                 }
             }

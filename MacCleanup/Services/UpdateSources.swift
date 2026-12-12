@@ -134,9 +134,10 @@ enum SparkleFeed {
             case "item":
                 current = Item()
             case "enclosure":
-                guard current != nil else { return }
-                if let version = attributes["sparkle:version"] { current?.version = current?.version ?? version }
-                if let short = attributes["sparkle:shortVersionString"] { current?.shortVersion = current?.shortVersion ?? short }
+                guard var item = current else { return }
+                if item.version == nil { item.version = attributes["sparkle:version"] }
+                if item.shortVersion == nil { item.shortVersion = attributes["sparkle:shortVersionString"] }
+                current = item
             default:
                 break
             }

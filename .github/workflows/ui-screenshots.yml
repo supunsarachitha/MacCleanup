@@ -35,7 +35,7 @@ jobs:
           capture() {
             local name="$1"; shift
             open -n "$app" --args "$@"
-            sleep 25
+            sleep "${WAIT:-25}"
             screencapture -x "screenshots/$name.png" || echo "screencapture failed for $name"
             pkill -x "Mac Cleanup Assistant" || true
             sleep 3
@@ -53,6 +53,7 @@ jobs:
           capture overview
           capture uninstaller-list -MacCleanupStartSection uninstaller
           capture uninstaller-app -MacCleanupStartSection uninstaller -MacCleanupSelectApp com.google.Chrome
+          WAIT=75 capture updates -MacCleanupStartSection updates -MacCleanupCheckUpdates YES
           ls -l screenshots
 
       - name: Upload screenshots

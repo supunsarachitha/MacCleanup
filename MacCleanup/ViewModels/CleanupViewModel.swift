@@ -5,6 +5,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case overview
     case review
     case uninstaller
+    case updates
     case safety
 
     var id: String { rawValue }
@@ -14,6 +15,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .overview: return "Overview"
         case .review: return "Review Details"
         case .uninstaller: return "Uninstaller"
+        case .updates: return "Updates"
         case .safety: return "Safety"
         }
     }
@@ -23,6 +25,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .overview: return "gauge.with.dots.needle.33percent"
         case .review: return "list.bullet.rectangle"
         case .uninstaller: return "xmark.app"
+        case .updates: return "arrow.down.app"
         case .safety: return "checkmark.shield"
         }
     }

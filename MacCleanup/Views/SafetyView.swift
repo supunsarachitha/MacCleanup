@@ -82,6 +82,17 @@ struct SafetyView: View {
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 10) {
+                    Label("Going online", systemImage: "network")
+                        .font(.headline)
+                    Text("The app only goes online when you press Check for Updates. It then asks the App Store, the update feeds apps publish themselves, and Homebrew. Nothing is checked in the background, and nothing is downloaded or installed.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardStyle()
+
+                VStack(alignment: .leading, spacing: 10) {
                     Label("Permissions", systemImage: "lock.shield")
                         .font(.headline)
                     Text("The app asks for nothing by default. A few macOS-protected folders (the Trash, Safari's cache) can only be read if you allow Full Disk Access. That's optional, and everything else works without it.")

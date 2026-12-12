@@ -34,7 +34,8 @@ A native SwiftUI utility for macOS that scans well-known cleanup locations, show
 - **Safety policy, checked twice.** Protected folders and system locations are refused at scan time and again immediately before each removal.
 - **Your own files go to the Trash.** Downloads and Xcode Archives are moved to the Trash, so a mistake can be undone.
 - **App uninstaller.** Removes an app together with the settings, caches, containers, saved state, logs and temporary files it left around your Mac. Everything goes to the Trash.
-- **Native and private.** Pure SwiftUI, no third-party dependencies, no network access.
+- **Update check.** Shows which apps have a newer version, from the App Store, the app's own update feed or Homebrew.
+- **Native and private.** Pure SwiftUI, no third-party dependencies. Online only when you press **Check for Updates**.
 
 ## Screenshots
 
@@ -149,6 +150,20 @@ How an item is linked to the app decides whether it starts selected:
 
 Apple apps, Mac Cleanup Assistant itself, apps that belong to the system or another user, and apps without a bundle identifier are listed but can't be uninstalled here. An app that is open has to be quit first.
 
+## Software updates
+
+Open **Updates** in the sidebar and press **Check for Updates** (⇧⌘U). The app lists every app in `/Applications` and `~/Applications` and checks each one with the best source it has:
+
+| Source | Used for | How |
+|---|---|---|
+| **App Store** | Apps installed from the Mac App Store (they carry a `_MASReceipt`) | Apple's public lookup, `itunes.apple.com/lookup?bundleId=…`, for your region |
+| **Developer** | Apps with a Sparkle update feed (`SUFeedURL`, https only) | Reads the feed; beta channels and releases that need a newer macOS are skipped |
+| **Homebrew** | Apps installed as Homebrew casks, if Homebrew is installed | `brew outdated --cask`, matched to the app; ignored when the app already updated itself |
+
+Results are grouped as **Updates Available**, **Up to date** and **Couldn't check** (with the reason, for example Apple apps that update with macOS). For each update you can open the App Store page, open the app so it updates itself, or copy the `brew upgrade --cask …` command. MacCleanup never downloads or installs anything.
+
+**Privacy:** nothing goes online until you press the button, and nothing is checked in the background. Only bundle identifiers are sent to Apple, and an app's own feed is fetched from the address the app itself lists.
+
 ## Safety
 
 | Guarantee | How |
@@ -179,6 +194,7 @@ MacCleanup/
 │   ├── ItemFilter.swift             Which children of a folder qualify
 │   ├── ScanResult.swift             ScannedItem, SampleEntry, CategoryScanResult
 │   ├── AppUninstall.swift           InstalledApp, AppLeftover, UninstallResult
+│   ├── AppUpdate.swift              AppUpdateStatus, UpdateSource, UpdateAction
 │   └── CleanupResult.swift          CleanupProgress, CleanupFailure, CleanupResult
 ├── Services/
 │   ├── CategoryCatalog.swift        The list of categories (add new ones here)
@@ -189,15 +205,19 @@ MacCleanup/
 │   ├── DockerService.swift          Docker CLI estimate and prune
 │   ├── AppInventory.swift           Installed apps and their leftovers (read-only)
 │   ├── LeftoverLocations.swift      Where leftovers live and how they are matched
-│   └── AppUninstaller.swift         UninstallSafety and the move to the Trash
+│   ├── AppUninstaller.swift         UninstallSafety and the move to the Trash
+│   ├── UpdateSources.swift          App Store, Sparkle and Homebrew parsing, version comparison
+│   └── UpdateChecker.swift          Runs the update check (only when asked)
 ├── ViewModels/
 │   ├── CleanupViewModel.swift       Cleanup workflow state machine (MVVM)
-│   └── UninstallerViewModel.swift   Uninstaller workflow
+│   ├── UninstallerViewModel.swift   Uninstaller workflow
+│   └── UpdatesViewModel.swift       Update check workflow
 ├── Views/                           SwiftUI screens and components
 └── Support/                         Byte/duration formatting, CommandRunner
 MacCleanupTests/
 ├── CleanupEngineTests.swift
-└── AppUninstallerTests.swift
+├── AppUninstallerTests.swift
+└── UpdateCheckerTests.swift
 ```
 
 ## Contributing
@@ -218,3 +238,4 @@ The scan, cleanup, safety checks, summary and review screens pick it up with no 
 - Docker Desktop may not shrink its disk image immediately after a prune.
 - The uninstaller looks at the current user's folders only. Files an installer put in `/Library` (system-wide launch daemons, kernel or system extensions) are not removed; use the developer's own uninstaller for those.
 - Apps inside subfolders of Applications (for example `/Applications/Utilities`) are not listed.
+- Update checks can't see apps that use their own private updater (for example Google's or Microsoft's) unless they were installed with Homebrew.

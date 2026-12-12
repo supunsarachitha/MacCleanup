@@ -71,6 +71,17 @@ struct SafetyView: View {
                 .cardStyle()
 
                 VStack(alignment: .leading, spacing: 10) {
+                    Label("Uninstalling apps", systemImage: "xmark.app")
+                        .font(.headline)
+                    Text("The Uninstaller only removes an app from an Applications folder and the files directly inside known Library and temporary folders that are named after it. Apple apps and apps that are open are left alone. The app and its files are moved to the Trash, so you can put them back.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardStyle()
+
+                VStack(alignment: .leading, spacing: 10) {
                     Label("Permissions", systemImage: "lock.shield")
                         .font(.headline)
                     Text("The app asks for nothing by default. A few macOS-protected folders (the Trash, Safari's cache) can only be read if you allow Full Disk Access. That's optional, and everything else works without it.")

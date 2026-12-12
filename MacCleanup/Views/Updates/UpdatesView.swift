@@ -59,7 +59,14 @@ struct UpdatesView: View {
             return "Checking…"
         case .finished(let date):
             let count = model.available.count
-            let summary = count == 0 ? "All checked apps are up to date" : "\(count) \(count == 1 ? "update" : "updates") available"
+            let summary: String
+            if count > 0 {
+                summary = "\(count) \(count == 1 ? "update" : "updates") available"
+            } else if model.upToDate.isEmpty {
+                summary = "None of your apps could be checked"
+            } else {
+                summary = "All checked apps are up to date"
+            }
             return "\(summary) · checked \(date.formatted(date: .omitted, time: .shortened))"
         }
     }
@@ -103,12 +110,15 @@ struct UpdatesView: View {
     private var results: some View {
         if model.available.isEmpty {
             HStack(spacing: 12) {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: model.upToDate.isEmpty ? "questionmark.circle.fill" : "checkmark.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(model.upToDate.isEmpty ? Color.secondary : Color.green)
                     .accessibilityHidden(true)
-                Text("No updates found for the apps that could be checked.")
+                Text(model.upToDate.isEmpty
+                     ? "No app here has an update source this tool can read. Open \"couldn't be checked\" below to see why."
+                     : "No updates found for the apps that could be checked.")
                     .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardStyle()

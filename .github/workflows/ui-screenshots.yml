@@ -50,6 +50,18 @@ jobs:
           dd if=/dev/zero of="$lib/Application Support/Google Chrome/notes" bs=1k count=300 2>/dev/null
           defaults write com.google.Chrome SampleSetting -bool true
 
+          # A stand-in app with an old version that uses iTerm2's real Sparkle feed,
+          # so the Updates screen shows a live result.
+          demo="$HOME/Applications/Feed Demo.app/Contents"
+          mkdir -p "$demo/MacOS"
+          /usr/libexec/PlistBuddy \
+            -c "Add :CFBundleIdentifier string com.example.feeddemo" \
+            -c "Add :CFBundleName string Feed Demo" \
+            -c "Add :CFBundleShortVersionString string 3.5.0" \
+            -c "Add :CFBundleVersion string 3.5.0" \
+            -c "Add :SUFeedURL string https://iterm2.com/appcasts/final_modern.xml" \
+            "$demo/Info.plist"
+
           capture overview
           capture uninstaller-list -MacCleanupStartSection uninstaller
           capture uninstaller-app -MacCleanupStartSection uninstaller -MacCleanupSelectApp com.google.Chrome

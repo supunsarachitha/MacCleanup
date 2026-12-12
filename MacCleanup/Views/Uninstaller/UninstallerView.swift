@@ -74,12 +74,7 @@ private struct AppListPane: View {
             case .notLoaded, .loading:
                 VStack(spacing: 10) {
                     Spacer()
-                    if case .loading(let fraction) = model.listState {
-                        ProgressView(value: fraction)
-                            .frame(maxWidth: 180)
-                    } else {
-                        ProgressView()
-                    }
+                    ProgressView()
                     Text("Reading installed apps…")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -136,7 +131,7 @@ private struct AppRow: View {
                     .foregroundStyle(.secondary)
                     .help(app.blockedReason ?? "")
             }
-            Text(ByteFormat.string(app.size))
+            Text(app.size.map(ByteFormat.string) ?? "…")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -342,7 +337,8 @@ private struct FileRow: View {
     let badge: String
     let path: String
     let note: String?
-    let size: Int64
+    /// Nil while the size is still being measured.
+    let size: Int64?
     let reveal: () -> Void
 
     var body: some View {
@@ -384,7 +380,7 @@ private struct FileRow: View {
 
             Spacer(minLength: 8)
 
-            Text(ByteFormat.string(size))
+            Text(size.map(ByteFormat.string) ?? "Measuring…")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()

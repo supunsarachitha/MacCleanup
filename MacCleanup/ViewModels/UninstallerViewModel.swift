@@ -7,7 +7,7 @@ import Observation
 final class UninstallerViewModel {
     enum ListState: Equatable {
         case notLoaded
-        case loading(Double)
+        case loading
         case loaded
     }
 
@@ -61,8 +61,7 @@ final class UninstallerViewModel {
     }
 
     var isLoading: Bool {
-        if case .loading = listState { return true }
-        return false
+        listState == .loading
     }
 
     func isChosen(_ id: AppLeftover.ID) -> Bool {
@@ -81,25 +80,30 @@ final class UninstallerViewModel {
 
     func reloadApps() {
         guard !isLoading, !isUninstalling else { return }
-        listState = .loading(0)
+        listTask?.cancel()
+        listState = .loading
         listTask = Task { [weak self] in
-            // A nonisolated async function, so the measuring runs off the main thread.
-            let found = await AppInventory.installedApps { fraction in
-                Task { @MainActor in self?.receive(listProgress: fraction) }
-            }
+            let found = await Task.detached(priority: .userInitiated) {
+                AppInventory.installedApps()
+            }.value
+            guard !Task.isCancelled else { return }
             self?.finishLoading(found)
+
+            // Sizes follow, so the list is usable straight away even with huge apps installed.
+            await AppInventory.measureSizes(of: found) { [weak self] id, size in
+                Task { @MainActor in self?.receive(size: size, for: id) }
+            }
         }
     }
 
-    private func receive(listProgress: Double) {
-        guard case .loading(let current) = listState, listProgress >= current else { return }
-        listState = .loading(listProgress)
+    private func receive(size: Int64, for id: InstalledApp.ID) {
+        guard let index = apps.firstIndex(where: { $0.id == id }) else { return }
+        apps[index].size = size
     }
 
     private func finishLoading(_ found: [InstalledApp]) {
         apps = found
         listState = .loaded
-        listTask = nil
         if let id = selectedAppID, !found.contains(where: { $0.id == id }) {
             select(nil)
         }

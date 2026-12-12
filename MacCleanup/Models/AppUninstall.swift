@@ -6,8 +6,8 @@ struct InstalledApp: Identifiable, Hashable, Sendable {
     let bundleIdentifier: String
     let name: String
     let version: String?
-    /// Space the bundle takes on disk.
-    let size: Int64
+    /// Space the bundle takes on disk, or nil until it has been measured.
+    var size: Int64?
     /// Why this app can't be uninstalled here, or nil when it can.
     let blockedReason: String?
 

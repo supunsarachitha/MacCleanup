@@ -132,15 +132,27 @@ final class AppUninstallerTests: XCTestCase {
         try makeApp("Mac Cleanup Assistant", bundleID: "com.supun.MacCleanupAssistant")
         try FileManager.default.createDirectory(at: applications.appendingPathComponent("NotAnApp"), withIntermediateDirectories: true)
 
-        let apps = await AppInventory.installedApps(in: [applications], ownBundleIdentifier: "com.supun.MacCleanupAssistant")
+        let apps = AppInventory.installedApps(in: [applications], ownBundleIdentifier: "com.supun.MacCleanupAssistant")
 
         XCTAssertEqual(apps.map(\.name), ["Mac Cleanup Assistant", "Pages", "Widget"])
         let widget = try XCTUnwrap(apps.first { $0.bundleIdentifier == bundleID })
         XCTAssertTrue(widget.canUninstall)
         XCTAssertEqual(widget.version, "1.2")
-        XCTAssertGreaterThan(widget.size, 0)
+        XCTAssertNil(widget.size, "Listing is fast: sizes come later")
         XCTAssertFalse(try XCTUnwrap(apps.first { $0.name == "Pages" }).canUninstall)
         XCTAssertFalse(try XCTUnwrap(apps.first { $0.name == "Mac Cleanup Assistant" }).canUninstall)
+    }
+
+    func testSizesAreMeasuredAfterListing() async throws {
+        try makeApp("Widget", bundleID: bundleID)
+        let apps = AppInventory.installedApps(in: [applications])
+        let recorder = SizeRecorder()
+
+        await AppInventory.measureSizes(of: apps) { id, size in recorder.record(id, size) }
+
+        let app = try XCTUnwrap(apps.first)
+        let size = try XCTUnwrap(recorder.sizes[app.id])
+        XCTAssertGreaterThanOrEqual(size, 4_000)
     }
 
     func testFindsLeftoversWithoutTouchingUnrelatedFiles() async throws {
@@ -155,7 +167,7 @@ final class AppUninstallerTests: XCTestCase {
         try FileManager.default.createDirectory(at: documents.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(count: 100).write(to: documents)
 
-        let installed = await AppInventory.installedApps(in: [applications])
+        let installed = AppInventory.installedApps(in: [applications])
         let app = try XCTUnwrap(installed.first)
         let leftovers = AppInventory.leftovers(for: app, otherBundleIdentifiers: [], safety: safety)
         let paths = Set(leftovers.map { $0.url.resolvingSymlinksInPath().path })
@@ -180,7 +192,7 @@ final class AppUninstallerTests: XCTestCase {
         let cache = try makeLeftover("Caches/com.example.Widget/blob")
         let prefs = try makeLeftover("Preferences/com.example.Widget.plist")
 
-        let installed = await AppInventory.installedApps(in: [applications])
+        let installed = AppInventory.installedApps(in: [applications])
         let app = try XCTUnwrap(installed.first)
         let leftovers = AppInventory.leftovers(for: app, otherBundleIdentifiers: [], safety: safety)
         let chosen = leftovers.filter { $0.location.root.lastPathComponent == "Caches" }
@@ -202,7 +214,7 @@ final class AppUninstallerTests: XCTestCase {
         try Data(count: 100).write(to: documents)
         let unrelated = try makeLeftover("Caches/com.example.Other")
 
-        let installed = await AppInventory.installedApps(in: [applications])
+        let installed = AppInventory.installedApps(in: [applications])
         let app = try XCTUnwrap(installed.first)
         let caches = try location("Caches")
         let forged = [
@@ -220,7 +232,7 @@ final class AppUninstallerTests: XCTestCase {
     func testBlockedOrReplacedAppIsNotRemovedAndLeftoversStay() async throws {
         let appURL = try makeApp("Widget", bundleID: bundleID)
         let cache = try makeLeftover("Caches/com.example.Widget/blob")
-        let installed = await AppInventory.installedApps(in: [applications])
+        let installed = AppInventory.installedApps(in: [applications])
         let app = try XCTUnwrap(installed.first)
         let leftovers = AppInventory.leftovers(for: app, otherBundleIdentifiers: [], safety: safety)
 
@@ -239,7 +251,7 @@ final class AppUninstallerTests: XCTestCase {
         let elsewhere = home.appendingPathComponent("Elsewhere", isDirectory: true)
         try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
         let url = try makeApp("Widget", bundleID: bundleID, in: elsewhere)
-        let app = try XCTUnwrap(AppInventory.describe(url))
+        let app = AppInventory.describe(url)
 
         XCTAssertThrowsError(try safety.validateApp(app))
     }
@@ -251,5 +263,20 @@ final class AppUninstallerTests: XCTestCase {
         XCTAssertTrue(policy.isProtected(home.appendingPathComponent("Library/Application Support/com.example.Widget")))
         XCTAssertTrue(policy.isProtected(home.appendingPathComponent("Library/Preferences/com.example.Widget.plist")))
         XCTAssertTrue(policy.isProtected(URL(fileURLWithPath: "/Applications/Widget.app")))
+    }
+}
+
+private final class SizeRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [URL: Int64] = [:]
+
+    var sizes: [URL: Int64] {
+        lock.lock(); defer { lock.unlock() }
+        return storage
+    }
+
+    func record(_ id: URL, _ size: Int64) {
+        lock.lock(); defer { lock.unlock() }
+        storage[id] = size
     }
 }

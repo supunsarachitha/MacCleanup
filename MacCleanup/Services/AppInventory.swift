@@ -17,13 +17,13 @@ enum AppInventory {
 
     // MARK: Listing apps
 
-    /// Every `.app` directly inside `folders`, measured concurrently, sorted by name.
+    /// Every `.app` directly inside `folders`, sorted by name. Fast: sizes are
+    /// left out and filled in afterwards by `measureSizes(of:onSize:)`.
     static func installedApps(
         in folders: [URL] = applicationFolders(),
-        ownBundleIdentifier: String = AppInventory.ownBundleIdentifier,
-        progress: @escaping @Sendable (Double) -> Void = { _ in }
-    ) async -> [InstalledApp] {
-        var bundles: [URL] = []
+        ownBundleIdentifier: String = AppInventory.ownBundleIdentifier
+    ) -> [InstalledApp] {
+        var apps: [InstalledApp] = []
         var seen = Set<String>()
         for folder in folders {
             guard let children = try? StorageAnalyzer.children(of: folder) else { continue }
@@ -31,46 +31,44 @@ enum AppInventory {
                 // Symlinked apps point somewhere this tool shouldn't move things from.
                 let values = try? child.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
                 guard values?.isSymbolicLink != true, values?.isDirectory == true else { continue }
-                let key = child.resolvingSymlinksInPath().path
-                if seen.insert(key).inserted { bundles.append(child) }
+                guard seen.insert(child.resolvingSymlinksInPath().path).inserted else { continue }
+                apps.append(describe(child, ownBundleIdentifier: ownBundleIdentifier))
             }
         }
-
-        let total = max(bundles.count, 1)
-        var apps: [InstalledApp] = []
-        await withTaskGroup(of: InstalledApp?.self) { group in
-            for bundle in bundles {
-                group.addTask { describe(bundle, ownBundleIdentifier: ownBundleIdentifier) }
-            }
-            var done = 0
-            for await app in group {
-                done += 1
-                if let app { apps.append(app) }
-                progress(Double(done) / Double(total))
-            }
-        }
-
         return apps.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// Reads one bundle's identity and size. Returns nil when it isn't a readable app.
-    static func describe(_ bundle: URL, ownBundleIdentifier: String = AppInventory.ownBundleIdentifier) -> InstalledApp? {
-        guard !Task.isCancelled else { return nil }
+    /// Measures each app concurrently and reports sizes as they become known.
+    static func measureSizes(
+        of apps: [InstalledApp],
+        onSize: @escaping @Sendable (InstalledApp.ID, Int64) -> Void
+    ) async {
+        await withTaskGroup(of: Void.self) { group in
+            for app in apps {
+                group.addTask {
+                    guard !Task.isCancelled else { return }
+                    let size = StorageAnalyzer.measure(app.url).size
+                    guard !Task.isCancelled else { return }
+                    onSize(app.id, size)
+                }
+            }
+        }
+    }
+
+    /// Reads one bundle's identity. The size is left for `measureSizes`.
+    static func describe(_ bundle: URL, ownBundleIdentifier: String = AppInventory.ownBundleIdentifier) -> InstalledApp {
         let info = infoDictionary(of: bundle)
         let identifier = (info["CFBundleIdentifier"] as? String) ?? ""
         let fileName = bundle.deletingPathExtension().lastPathComponent
         let displayName = (info["CFBundleDisplayName"] as? String) ?? (info["CFBundleName"] as? String)
         let name = displayName.flatMap { $0.isEmpty ? nil : $0 } ?? fileName
-        let version = info["CFBundleShortVersionString"] as? String
-
-        let size = StorageAnalyzer.measure(bundle).size
 
         return InstalledApp(
             url: bundle,
             bundleIdentifier: identifier,
             name: name,
-            version: version,
-            size: size,
+            version: info["CFBundleShortVersionString"] as? String,
+            size: nil,
             blockedReason: blockedReason(bundle: bundle, identifier: identifier, ownBundleIdentifier: ownBundleIdentifier)
         )
     }

@@ -123,9 +123,10 @@ enum AppUninstaller {
 
         do {
             try safety.validateApp(app)
+            let appSize = app.size ?? StorageAnalyzer.measure(app.url).size
             try dispose(app.url)
             moved += 1
-            bytes += app.size
+            bytes += appSize
         } catch {
             failures.append(UninstallFailure(itemName: app.url.lastPathComponent, reason: friendlyReason(for: error)))
             return UninstallResult(appName: app.name, appRemoved: false, itemsMoved: 0, bytesMoved: 0, failures: failures)

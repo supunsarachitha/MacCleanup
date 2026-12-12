@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
+# Extra arguments go to xcodebuild, e.g. MARKETING_VERSION=1.1 CURRENT_PROJECT_VERSION=12
+
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build_dir="${BUILD_DIR:-$project_root/build}"
 derived_data_dir="$build_dir/DerivedData"
@@ -14,7 +16,8 @@ xcodebuild \
   -configuration Release \
   -destination 'platform=macOS' \
   -derivedDataPath "$derived_data_dir" \
-  build
+  build \
+  "$@"
 
 if [[ ! -d "$app_path" ]]; then
   printf 'Release app not found at: %s\n' "$app_path" >&2

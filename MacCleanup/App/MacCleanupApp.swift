@@ -3,11 +3,14 @@ import SwiftUI
 @main
 struct MacCleanupApp: App {
     @State private var viewModel = CleanupViewModel()
+    @State private var uninstaller = UninstallerViewModel()
 
     var body: some Scene {
         Window("Mac Cleanup Assistant", id: "main") {
             ContentView()
                 .environment(viewModel)
+                .environment(uninstaller)
+                .onAppear(perform: applyLaunchOptions)
         }
         .defaultSize(width: 1000, height: 660)
         .windowResizability(.contentMinSize)
@@ -21,6 +24,19 @@ struct MacCleanupApp: App {
 
         Settings {
             SettingsView()
+        }
+    }
+
+    /// Optional launch arguments for opening a given screen, used to take screenshots:
+    /// `-MacCleanupStartSection uninstaller -MacCleanupSelectApp com.example.App`
+    private func applyLaunchOptions() {
+        let defaults = UserDefaults.standard
+        if let section = defaults.string(forKey: "MacCleanupStartSection").flatMap(SidebarItem.init(rawValue:)) {
+            viewModel.selection = section
+        }
+        if let bundleID = defaults.string(forKey: "MacCleanupSelectApp") {
+            uninstaller.pendingSelectionBundleID = bundleID
+            uninstaller.loadAppsIfNeeded()
         }
     }
 }

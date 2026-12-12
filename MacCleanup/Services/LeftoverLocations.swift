@@ -120,7 +120,7 @@ enum UserTemporaryDirectories {
         guard length > 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: length)
         guard confstr(name, &buffer, length) > 0 else { return nil }
-        let path = String(cString: buffer)
+        let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         // Only ever the private per-user folders, never something shallow like /tmp.
         guard path.hasPrefix("/var/folders/") || path.hasPrefix("/private/var/folders/") else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL

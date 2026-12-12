@@ -16,6 +16,8 @@ struct UpdateChecker: Sendable {
     var outdatedCasks: OutdatedCasks
     var country: String
     var osVersion: OperatingSystemVersion
+    /// True when Homebrew is left out because only its Intel build is installed on an Apple silicon Mac.
+    var skipsIntelHomebrew = false
     /// How many servers are asked at the same time.
     var maximumConcurrentChecks = 6
 
@@ -32,7 +34,8 @@ struct UpdateChecker: Sendable {
             },
             outdatedCasks: { HomebrewCasks.outdatedByAppName() },
             country: Locale.current.region?.identifier ?? "US",
-            osVersion: ProcessInfo.processInfo.operatingSystemVersion
+            osVersion: ProcessInfo.processInfo.operatingSystemVersion,
+            skipsIntelHomebrew: HomebrewCasks.installation() == .intelOnly
         )
     }
 

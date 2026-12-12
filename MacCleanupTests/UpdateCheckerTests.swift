@@ -143,6 +143,44 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertEqual(apps["renamed"], ["Renamed.app"])
     }
 
+    // MARK: Homebrew installation
+
+    func testIntelHomebrewIsSkippedOnAppleSilicon() {
+        let native = "/opt/homebrew/bin/brew"
+        let intel = "/usr/local/bin/brew"
+        func find(_ installed: Set<String>, appleSilicon: Bool) -> HomebrewCasks.Installation {
+            HomebrewCasks.installation(isAppleSilicon: appleSilicon, isExecutable: installed.contains)
+        }
+
+        XCTAssertEqual(find([intel], appleSilicon: true), .intelOnly)
+        XCTAssertEqual(find([intel], appleSilicon: false), .usable(URL(fileURLWithPath: intel)))
+        XCTAssertEqual(find([native, intel], appleSilicon: true), .usable(URL(fileURLWithPath: native)))
+        XCTAssertEqual(find([], appleSilicon: true), .notInstalled)
+    }
+
+    func testHomebrewRunsWithoutUpdatingItself() throws {
+        let output = try CommandRunner.run(
+            URL(fileURLWithPath: "/usr/bin/env"), arguments: [], environment: HomebrewCasks.environment
+        )
+        let lines = output.standardOutput.split(separator: "\n")
+
+        XCTAssertTrue(lines.contains("HOMEBREW_NO_AUTO_UPDATE=1"))
+        XCTAssertTrue(lines.contains { $0.hasPrefix("HOME=") }, "The app's own environment is kept")
+    }
+
+    @MainActor
+    func testSkippedIntelHomebrewIsReportedToTheScreen() {
+        var checker = checker(responses: [:])
+        checker.skipsIntelHomebrew = true
+        let model = UpdatesViewModel(makeChecker: { [checker] in checker })
+        XCTAssertFalse(model.skippedIntelHomebrew)
+
+        model.check()
+        model.cancel()
+
+        XCTAssertTrue(model.skippedIntelHomebrew)
+    }
+
     // MARK: Checking
 
     func testAppStoreAppWithNewerVersion() async throws {

@@ -23,10 +23,19 @@ enum CommandRunner {
         }
     }
 
-    static func run(_ executable: URL, arguments: [String], timeout: TimeInterval = 30) throws -> Output {
+    /// `environment` is added to the app's own environment, replacing variables with the same name.
+    static func run(
+        _ executable: URL,
+        arguments: [String],
+        environment: [String: String] = [:],
+        timeout: TimeInterval = 30
+    ) throws -> Output {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
+        if !environment.isEmpty {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        }
 
         let stdout = Pipe()
         let stderr = Pipe()

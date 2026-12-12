@@ -158,7 +158,7 @@ Open **Updates** in the sidebar and press **Check for Updates** (⇧⌘U). The a
 |---|---|---|
 | **App Store** | Apps installed from the Mac App Store (they carry a `_MASReceipt`) | Apple's public lookup, `itunes.apple.com/lookup?bundleId=…`, for your region |
 | **Developer** | Apps with a Sparkle update feed (`SUFeedURL`, https only) | Reads the feed; beta channels and releases that need a newer macOS are skipped |
-| **Homebrew** | Apps installed as Homebrew casks, if Homebrew is installed | `brew outdated --cask`, matched to the app; ignored when the app already updated itself |
+| **Homebrew** | Apps installed as Homebrew casks, if Homebrew is installed | `brew outdated --cask`, matched to the app; ignored when the app already updated itself. Uses the version data Homebrew already has and never updates Homebrew itself. On Apple silicon, an Intel-only Homebrew (`/usr/local`) is skipped with a note, because it needs Rosetta |
 
 Results are grouped as **Updates Available**, **Up to date** and **Couldn't check** (with the reason, for example Apple apps that update with macOS). For each update you can open the App Store page, open the app so it updates itself, or copy the `brew upgrade --cask …` command. MacCleanup never downloads or installs anything.
 
@@ -239,3 +239,4 @@ The scan, cleanup, safety checks, summary and review screens pick it up with no 
 - The uninstaller looks at the current user's folders only. Files an installer put in `/Library` (system-wide launch daemons, kernel or system extensions) are not removed; use the developer's own uninstaller for those.
 - Apps inside subfolders of Applications (for example `/Applications/Utilities`) are not listed.
 - Update checks can't see apps that use their own private updater (for example Google's or Microsoft's) unless they were installed with Homebrew.
+- Homebrew results are only as fresh as its last `brew update`.
